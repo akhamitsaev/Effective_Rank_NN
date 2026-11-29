@@ -153,7 +153,7 @@ def main():
 
     config = {**vars(args), "data_dir": str(args.data_dir), "output_dir": str(args.output_dir),
               "resume": str(args.resume) if args.resume else None,
-              "torch_version": torch.__version__, "device_used": str(device),
+              "torch_version": str(torch.__version__), "device_used": str(device),
               "gpu_name": torch.cuda.get_device_name(0) if device.type == "cuda" else None,
               "train_examples": len(train_loader.dataset), "val_examples": len(val_loader.dataset)}
     (args.output_dir / "config.json").write_text(
