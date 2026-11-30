@@ -75,6 +75,8 @@ class ActivationStatistics:
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Measure ResNet-20 activation effective rank")
     parser.add_argument("--checkpoint", type=Path, required=True)
+    parser.add_argument("--split", type=Path, default=None,
+                        help="Validation split.pt (default: next to checkpoint)")
     parser.add_argument("--data-dir", type=Path, default=Path("data"))
     parser.add_argument("--output-dir", type=Path, default=Path("runs/rank"))
     parser.add_argument("--batch-size", type=int, default=128)
@@ -124,12 +126,12 @@ def main() -> None:
                           else "cpu" if args.device == "auto" else args.device)
 
     checkpoint = torch.load(args.checkpoint, map_location="cpu", weights_only=True)
-    model = resnet20().to(device)
+    model = resnet20(hidden_channels=checkpoint.get("hidden_channels")).to(device)
     model.load_state_dict(checkpoint["model_state_dict"])
     model.eval()
 
     # Reuse the exact validation split from baseline training.
-    split_path = args.checkpoint.parent / "split.pt"
+    split_path = args.split or (args.checkpoint.parent / "split.pt")
     if not split_path.exists():
         raise FileNotFoundError(f"Training split not found: {split_path}")
     split = torch.load(split_path, map_location="cpu", weights_only=True)
