@@ -13,15 +13,31 @@ from pathlib import Path
 
 import numpy as np
 import torch
+from PIL import Image
 from torch import nn
-from torch.utils.data import DataLoader, Subset
-from torchvision import datasets, transforms
+from torch.utils.data import DataLoader, Dataset, Subset
+from torchvision import transforms
 
+from local_data import load_train_pickles
 from model import resnet20
 
 
 CIFAR_MEAN = (0.4914, 0.4822, 0.4465)
 CIFAR_STD = (0.2470, 0.2435, 0.2616)
+
+
+class CIFAR10Pickles(Dataset):
+    def __init__(self, images: np.ndarray, labels: np.ndarray, transform):
+        self.images = images
+        self.labels = labels
+        self.transform = transform
+
+    def __len__(self):
+        return len(self.labels)
+
+    def __getitem__(self, index):
+        image = Image.fromarray(self.images[index])
+        return self.transform(image), int(self.labels[index])
 
 
 def parse_args() -> argparse.Namespace:
@@ -61,8 +77,11 @@ def build_loaders(args: argparse.Namespace, use_cuda: bool):
          transforms.ToTensor(), normalize]
     )
     eval_tf = transforms.Compose([transforms.ToTensor(), normalize])
-    train_full = datasets.CIFAR10(args.data_dir, train=True, download=True, transform=train_tf)
-    val_full = datasets.CIFAR10(args.data_dir, train=True, download=False, transform=eval_tf)
+    images, labels = load_train_pickles(args.data_dir)
+    train_full = CIFAR10Pickles(images, labels, train_tf)
+    val_full = CIFAR10Pickles(images, labels, eval_tf)
+    print(f"Local CIFAR-10: {len(images):,} images, shape {images.shape[1:]}, "
+          f"labels {np.unique(labels).tolist()}")
 
     split_path = args.output_dir / "split.pt"
     if split_path.exists():
