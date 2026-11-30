@@ -121,3 +121,72 @@ def build_compressed_model(base_model, widths: list[int],
     if expected != actual:
         raise RuntimeError(f"Parameter count mismatch: {expected} vs {actual}")
     return model
+
+
+def model_widths(model) -> list[int]:
+    return [model.get_submodule(block).conv1.out_channels for block in BLOCKS]
+
+
+def matched_uniform_widths(model, target_parameters: int) -> list[int]:
+    """Uniformly narrow the current model to match a reference parameter count."""
+    old = model_widths(model)
+
+    def widths_at(scale):
+        return [max(1, math.ceil(width * scale)) for width in old]
+
+    low, high = 0.0, 1.0
+    for _ in range(40):
+        middle = (low + high) / 2
+        if parameter_count(model, widths_at(middle)) > target_parameters:
+            high = middle
+        else:
+            low = middle
+
+    widths = min((widths_at(low), widths_at(high)),
+                 key=lambda candidate: abs(parameter_count(model, candidate)
+                                           - target_parameters))
+
+    # Channel counts are integers, so correct the closest width one channel
+    # at a time until no single change improves the parameter-budget match.
+    while True:
+        best = widths
+        best_error = abs(parameter_count(model, widths) - target_parameters)
+        for index, current in enumerate(widths):
+            for change in (-1, 1):
+                proposed = current + change
+                if not 1 <= proposed <= old[index]:
+                    continue
+                candidate = widths.copy()
+                candidate[index] = proposed
+                error = abs(parameter_count(model, candidate) - target_parameters)
+                if error < best_error:
+                    best, best_error = candidate, error
+        if best is widths:
+            return widths
+        widths = best
+
+
+def matched_l1_widths(model, target_parameters: int) -> list[int]:
+    """Remove globally low-L1 filters, normalized within each layer."""
+    widths = model_widths(model)
+    candidates = []
+    for index, name in enumerate(BLOCKS):
+        weights = model.get_submodule(name).conv1.weight.detach()
+        norms = weights.abs().sum(dim=(1, 2, 3)).cpu()
+        mean = norms.mean().clamp_min(1e-12)
+        scores = (norms / mean).tolist()
+        # Keep at least one filter per layer.
+        candidates.extend((score, index) for score in sorted(scores)[:-1])
+    candidates.sort(key=lambda item: item[0])
+
+    for _score, index in candidates:
+        if widths[index] <= 1:
+            continue
+        old_error = abs(parameter_count(model, widths) - target_parameters)
+        proposed = widths.copy()
+        proposed[index] -= 1
+        new_error = abs(parameter_count(model, proposed) - target_parameters)
+        if new_error > old_error:
+            break
+        widths = proposed
+    return widths
