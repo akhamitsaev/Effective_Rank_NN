@@ -80,8 +80,26 @@ def choose_widths(base_model, ranks: dict[str, list[float]], method: str,
             low = middle
 
     candidates = [scaled_widths(low), scaled_widths(high)]
-    return min(candidates, key=lambda w: abs(parameter_count(base_model, w)
-                                              - target_parameters))
+    widths = min(candidates, key=lambda w: abs(parameter_count(base_model, w)
+                                               - target_parameters))
+
+    # One-channel corrections compensate for integer rounding of widths.
+    while True:
+        current_error = abs(parameter_count(base_model, widths) - target_parameters)
+        best_widths = widths
+        for index in range(len(widths)):
+            for change in (-1, 1):
+                new_width = widths[index] + change
+                if not 1 <= new_width <= FULL_WIDTHS[index]:
+                    continue
+                candidate = widths.copy()
+                candidate[index] = new_width
+                if abs(parameter_count(base_model, candidate) - target_parameters) < current_error:
+                    best_widths = candidate
+                    current_error = abs(parameter_count(base_model, candidate) - target_parameters)
+        if best_widths is widths:
+            return widths
+        widths = best_widths
 
 
 def copy_pruned_weights(base_model, compressed_model, widths: list[int],
