@@ -88,11 +88,46 @@ still have small nondeterministic differences between runs; seeds and the exact
 data split are recorded. The default of 60 epochs is a time-budget compromise,
 not a claim of state-of-the-art CIFAR-10 performance.
 
-## Next stage
+## Step 2 — Effective rank of layer activations
 
-Collect layer activations from `best.pt`, measure effective rank via SVD, and
-use the ranks to choose a layer-wise compression budget. Compare at matched
-parameter/FLOP budgets against uniform compression and other pruning baselines.
+After baseline training, run the analysis using its **best checkpoint**:
+
+```powershell
+python measure_rank.py --checkpoint runs/resnet20_15ep/best.pt --device cuda --batch-size 128 --workers 4 --output-dir runs/rank_50ep
+```
+
+The name `resnet20_15ep` above is the folder used for the 50-epoch run. Change
+the path if your baseline was saved elsewhere. To quickly check the script on
+256 validation images, add `--max-images 256`; omit it for the full experiment.
+
+The script uses the **same 5,000 validation examples** saved in `split.pt`,
+without training augmentations, and measures activations of the first
+convolution (`conv1`) in each of the nine residual blocks. These internal
+channel dimensions are convenient targets for later structural compression:
+reducing them need not change the residual shortcut width.
+
+We compare two standard ways to form the activation matrix `X`:
+
+1. **Pooled:** one vector of channel averages per image (`N x C`).
+2. **Spatial:** one channel vector per spatial position (`N*H*W x C`).
+
+The effective rank is `exp(-sum(p * log(p)))`, where `p` contains the normalized
+singular values of the centered `X` (Roy & Vetterli, 2007). Instead of saving
+large activation matrices, the script accumulates their channel Gram matrices
+`X.T @ X` and computes the same singular values from their eigenvalues.
+
+Results in `runs/rank_50ep/`:
+
+| File | Contents |
+| --- | --- |
+| `ranks.csv` | Effective ranks and rank/channel ratios for both methods |
+| `ranks.png` | Layer-wise plots of effective rank and normalized rank |
+
+**Important:** An effective rank of, for example, 12 does not prove that a
+16-channel layer can be reduced to exactly 12 channels without loss. The next
+step is to test compression experimentally and compare against matched-size
+baselines (e.g., uniform width reduction) using accuracy, parameters, FLOPs,
+and inference time.
 
 ## Primary course materials
 
