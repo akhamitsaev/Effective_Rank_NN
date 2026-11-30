@@ -225,7 +225,7 @@ def main():
     jobs = []
     for budget in args.budgets:
         for method in args.methods:
-            widths = choose_widths(base_model, ranks, method, budget, args.seed)
+            widths = choose_widths(base_model, ranks, method, budget)
             params = parameter_count(base_model, widths)
             actual_reduction = 100 * (1 - params / original_parameters)
             print(f"{method:8s} target={budget:2d}% actual={actual_reduction:5.2f}% "
