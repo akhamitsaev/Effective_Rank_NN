@@ -136,12 +136,15 @@ We compare four methods at **18%, 30%, and 45%** target parameter reduction:
 - **Spatial / Pooled:** scale the respective measured ranks to meet the same
   parameter budget; the nine internal convolution widths may differ.
 - **Uniform:** reduce all nine internal widths proportionally.
-- **Random:** randomly distribute channel removal across the nine layers.
+- **Random:** use the same layer widths as Uniform but choose surviving filters
+  randomly instead of by L1 norm.
 
 To isolate the choice of layer widths, the pretrained filters kept by Spatial,
 Pooled, and Uniform are selected by their L1 weight norm (Li et al., 2017).
-Random also selects the retained filters randomly. The residual shortcut
-dimensions and the number of output classes remain unchanged.
+The residual shortcut dimensions and the number of output classes remain
+unchanged. When training from scratch, Uniform and Random have the **same
+architecture**; their separately trained results serve as a reproducibility
+check, not as two different architecture-search methods.
 
 First, inspect all 12 proposed architectures **without training**:
 
