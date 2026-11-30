@@ -129,6 +129,57 @@ step is to test compression experimentally and compare against matched-size
 baselines (e.g., uniform width reduction) using accuracy, parameters, FLOPs,
 and inference time.
 
+## Step 3–4 — Compression, fine-tuning, and training from scratch
+
+We compare four methods at **18%, 30%, and 45%** target parameter reduction:
+
+- **Spatial / Pooled:** scale the respective measured ranks to meet the same
+  parameter budget; the nine internal convolution widths may differ.
+- **Uniform:** reduce all nine internal widths proportionally.
+- **Random:** randomly distribute channel removal across the nine layers.
+
+To isolate the choice of layer widths, the pretrained filters kept by Spatial,
+Pooled, and Uniform are selected by their L1 weight norm (Li et al., 2017).
+Random also selects the retained filters randomly. The residual shortcut
+dimensions and the number of output classes remain unchanged.
+
+First, inspect all 12 proposed architectures **without training**:
+
+```powershell
+python run_compression.py --checkpoint runs/resnet20_15ep/best.pt --ranks runs/rank_50ep/ranks.csv --dry-run
+```
+
+For a short first experiment, run Spatial and Pooled at an 18% budget:
+
+```powershell
+python run_compression.py --checkpoint runs/resnet20_15ep/best.pt --ranks runs/rank_50ep/ranks.csv --budgets 18 --methods spatial pooled --modes finetune scratch
+```
+
+Then run the **full comparison** (completed experiments are skipped):
+
+```powershell
+python run_compression.py --checkpoint runs/resnet20_15ep/best.pt --ranks runs/rank_50ep/ranks.csv
+```
+
+Defaults: 50 epochs for training from scratch (SGD, LR=0.1), 15 epochs for
+fine-tuning (SGD, LR=0.01), batch size 128, four data-loading workers, seed 42.
+The original 45k/5k training/validation split is reused; test images are not
+loaded. Fine-tuning starts with surviving pretrained weights; scratch training
+starts with new random weights.
+
+Results are stored under `runs/compression/`:
+
+- `summary.csv`: best validation accuracy, parameter count, approximate FLOPs
+  (convolution and linear operations), single-image latency, training time.
+- `accuracy_vs_size.png`: accuracy versus parameters and FLOPs.
+- `<method>_p<budget>_<mode>_s42/`: best checkpoint, epoch history, and result.
+
+Different methods may have slightly different parameter counts because channel
+widths are integers. The script reports the **actual** percentage of reduction.
+The best checkpoints include their compressed channel widths. To re-measure
+their effective ranks in the iterative stage, pass `--split` with the original
+`runs/resnet20_15ep/split.pt` to `measure_rank.py`.
+
 ## Primary course materials
 
 - `On-Point-RND/Efficient-Models-course-ITMO-2026/week_NAS_TPE/NAS lecture - ITMO.pdf`
