@@ -188,3 +188,84 @@ their effective ranks in the iterative stage, pass `--split` with the original
 - `On-Point-RND/Efficient-Models-course-ITMO-2026/week_NAS_TPE/NAS lecture - ITMO.pdf`
 - `On-Point-RND/Efficient-Models-course-ITMO-2026/week_pruning_base/Pruning 10.26.pdf`
 - `On-Point-RND/Efficient-Models-course-ITMO-2026/week_pruning_base/Pruning_Seminar_10_2026.ipynb`
+
+## Step 5 — Iterative compression and convergence
+
+The new `run_iterative.py` performs the main research experiment. Unlike the
+earlier `run_compression.py` (one-shot budgets of 18/30/45%), it **recalculates
+effective rank after each fine-tuning step**, then narrows the *current* model.
+No fixed compression percentages are required.
+
+For each layer with `C` channels and freshly measured effective rank `R`:
+
+```text
+new_width = min(C, max(ceil(R), ceil((C + R) / 2)))
+```
+
+This is a deliberately simple half-gap update inspired by gradual pruning,
+**not a published optimal effective-rank step rule**. An example with changing
+ranks is `64 -> 55 -> 50 -> 47 -> 46 -> 45`. The algorithm stops after five
+steps or when every measured layer is within one channel of its estimated rank.
+Rank is a *proxy*, not a guarantee of lossless compression.
+
+Every iteration includes the following:
+
+1. Spatial and Pooled rank-driven architectures are narrowed separately.
+2. Uniform, Random, and normalized-L1 pruning are run at **matched parameter
+   budgets**, each continuing from its own previously pruned checkpoint.
+3. All compressed networks are fine-tuned. **Each new architecture is also
+   trained from scratch**, using the same 50-epoch configuration as the original
+   ResNet-20. Random and Uniform share scratch results if their widths and
+   random initialization coincide: random filter selection has no meaning
+   when all weights are freshly initialized.
+4. Both ranks are remeasured on the same fixed validation subset.
+5. Accuracy, parameter count, FLOPs, batch-1 GPU latency, the current and
+   estimated rank-based compression, changes in ranks/widths, and convergence
+   indicators are saved for every step.
+
+First inspect **only the initial architectures**, without data or training:
+
+```powershell
+python run_iterative.py --checkpoint runs/resnet20_15ep/best.pt --ranks runs/rank_50ep/ranks.csv --dry-run
+```
+
+Small initial run (one rank method, one step, no scratch or controls):
+
+```powershell
+python run_iterative.py --checkpoint runs/resnet20_15ep/best.pt --ranks runs/rank_50ep/ranks.csv --methods spatial --baselines --max-steps 1 --finetune-epochs 2 --no-scratch --no-one-shot --output-dir runs/iterative_smoke
+```
+
+**Full five-step experiment**, including fine-tune, scratch, matched baselines,
+and direct one-shot compression:
+
+```powershell
+python run_iterative.py --checkpoint runs/resnet20_15ep/best.pt --ranks runs/rank_50ep/ranks.csv --max-steps 5 --finetune-epochs 15 --epochs 50 --batch-size 128 --workers 4 --device cuda --output-dir runs/iterative
+```
+
+The script needs the same `data/` folder and the original
+`runs/resnet20_15ep/split.pt`. It does not use the CIFAR-10 test split.
+Completed **steps** are skipped when rerunning with exactly the same settings;
+interrupted training inside a step restarts that stage. Run configurations
+are saved and checked to prevent accidentally mixing experiments.
+
+Files produced:
+
+| File | Contents |
+| --- | --- |
+| `baseline.json` | Original accuracy, parameter count, FLOPs and latency |
+| `config.json` | Full experiment settings and PyTorch/CUDA device |
+| `results.csv` | One row per method and iteration, with calculated and real compression, both accuracies, model size/speed and convergence |
+| `layers.csv` | All nine layer ranks before pruning, after fine-tune and after scratch, including channel-to-rank gaps |
+| `plots/` | Accuracy versus parameters/FLOPs/latency; compression limits and convergence; layer-wise rank trajectories |
+| `<reference>/<method>/step_<N>/finetune/` | Fine-tuned checkpoint, history and detailed stage metrics |
+| `<reference>/<method>/step_<N>/scratch/` | Scratch-trained checkpoint and history (where necessary) |
+| `one_shot/<reference>/` | Direct-to-rank comparison from the original checkpoint |
+
+`erank_limit_after_pct` estimates *how much of the original parameter count
+could be removed if every measured hidden width were immediately reduced to
+its rounded effective rank*. `compression_total_pct` is the **actual** removed
+fraction. Their difference and the per-layer gaps make convergence visible.
+
+The **separate follow-up experiment** on effective-rank dynamics *during
+training epochs* (rather than between pruning iterations) is not part of this
+script.
