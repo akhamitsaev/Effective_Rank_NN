@@ -118,6 +118,53 @@ def make_plot(rows: list[dict], path: Path) -> None:
     plt.close(fig)
 
 
+def measure_model_ranks(model, loader, device: torch.device):
+    """Measure validation accuracy and both effective ranks for a model in memory."""
+    names = [f"layer{stage}.{block}.conv1"
+             for stage in (1, 2, 3) for block in range(3)]
+    stats = {}
+    hooks = []
+    model.eval()
+    for name in names:
+        module = model.get_submodule(name)
+        if not isinstance(module, nn.Conv2d):
+            raise TypeError(f"Expected a convolution: {name}")
+        stats[name] = ActivationStatistics(module.out_channels, device)
+
+        def save_activation(_module, _inputs, output, layer=name):
+            stats[layer].update(output)
+
+        hooks.append(module.register_forward_hook(save_activation))
+
+    correct = total = 0
+    try:
+        with torch.inference_mode():
+            for batch, targets in loader:
+                batch = batch.to(device, non_blocking=True)
+                targets = targets.to(device, non_blocking=True)
+                predictions = model(batch).argmax(dim=1)
+                correct += (predictions == targets).sum().item()
+                total += targets.size(0)
+    finally:
+        for hook in hooks:
+            hook.remove()
+
+    rows = []
+    for name in names:
+        channels = model.get_submodule(name).out_channels
+        pooled = stats[name].effective_rank("pooled")
+        spatial = stats[name].effective_rank("spatial")
+        rows.append({
+            "layer": name,
+            "channels": channels,
+            "erank_pooled": round(pooled, 4),
+            "erank_spatial": round(spatial, 4),
+            "ratio_pooled": round(pooled / channels, 4),
+            "ratio_spatial": round(spatial / channels, 4),
+        })
+    return rows, 100 * correct / total
+
+
 def main() -> None:
     args = parse_args()
     if args.device == "cuda" and not torch.cuda.is_available():
@@ -147,51 +194,14 @@ def main() -> None:
     loader = DataLoader(dataset, batch_size=args.batch_size, shuffle=False,
                         num_workers=args.workers, pin_memory=device.type == "cuda")
 
-    # The first convolution inside each residual block can later be narrowed
-    # without changing the channel count of the residual shortcut.
-    names = [f"layer{stage}.{block}.conv1"
-             for stage in (1, 2, 3) for block in range(3)]
-    stats = {}
-    hooks = []
-    for name in names:
-        module = model.get_submodule(name)
-        if not isinstance(module, nn.Conv2d):
-            raise TypeError(f"Expected a convolution: {name}")
-        stats[name] = ActivationStatistics(module.out_channels, device)
-
-        def save_activation(_module, _inputs, output, layer=name):
-            stats[layer].update(output)
-
-        hooks.append(module.register_forward_hook(save_activation))
-
-    correct = 0
-    with torch.inference_mode():
-        for batch, targets in loader:
-            batch = batch.to(device, non_blocking=True)
-            targets = targets.to(device, non_blocking=True)
-            predictions = model(batch).argmax(dim=1)
-            correct += (predictions == targets).sum().item()
-
-    for hook in hooks:
-        hook.remove()
-
-    accuracy = 100 * correct / len(dataset)
+    rows, accuracy = measure_model_ranks(model, loader, device)
     print(f"Validation: {len(dataset)} images | accuracy: {accuracy:.2f}%")
     print(f"Checkpoint epoch: {checkpoint['epoch']} | device: {device}")
-
-    rows = []
-    for name in names:
-        channels = model.get_submodule(name).out_channels
-        pooled = stats[name].effective_rank("pooled")
-        spatial = stats[name].effective_rank("spatial")
-        rows.append({
-            "layer": name,
-            "channels": channels,
-            "erank_pooled": round(pooled, 4),
-            "erank_spatial": round(spatial, 4),
-            "ratio_pooled": round(pooled / channels, 4),
-            "ratio_spatial": round(spatial / channels, 4),
-        })
+    for row in rows:
+        name = row["layer"]
+        channels = row["channels"]
+        pooled = row["erank_pooled"]
+        spatial = row["erank_spatial"]
         print(f"{name:22s} channels={channels:2d} "
               f"pooled={pooled:6.2f} spatial={spatial:6.2f}")
 
