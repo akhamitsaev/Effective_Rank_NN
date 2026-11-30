@@ -6,7 +6,8 @@ Course project: **«Поиск архитектуры через эффекти�
 
 This stage trains a CIFAR-style ResNet-20 from scratch. It produces a
 reproducible starting checkpoint for effective-rank analysis, compression,
-fine-tuning, and comparison with training from scratch.
+fine-tuning, and comparison with training from scratch. **The dataset is read
+from local pickle files; nothing is downloaded automatically.**
 
 ### 1. Environment (Windows 11 / RTX 4080)
 
@@ -29,19 +30,38 @@ python -c "import torch; print(torch.__version__, torch.cuda.is_available())"
 
 The last command must display `True` for CUDA before GPU training starts.
 
-### 2. Smoke test (download CIFAR-10 + one epoch)
+### 2. Prepare local CIFAR-10 files
+
+Place the files you already have in the `data/` directory:
+
+```text
+data/
+  cifar10_train_images.pickle
+  cifar10_train_labels.pickle
+  cifar10_test_images.pickle
+  cifar10_test_labels.pickle
+```
+
+Only the two `train` files are loaded during training. The test files are
+reserved for the final evaluation. The loader accepts `(N,32,32,3)`,
+`(N,3,32,32)` or `(N,3072)` RGB image arrays and integer class labels.
+It checks that the train files contain 50,000 matching samples and labels
+between 0 and 9. **Only load pickle files from a trusted source:** pickle
+deserialization can execute arbitrary code.
+
+### 3. Smoke test (one epoch)
 
 ```powershell
 python train.py --epochs 1 --batch-size 128 --workers 2 --output-dir runs/smoke
 ```
 
-### 3. Baseline experiment
+### 4. Baseline experiment
 
 ```powershell
 python train.py --epochs 60 --batch-size 128 --lr 0.1 --seed 42 --output-dir runs/resnet20_seed42
 ```
 
-Training uses a deterministic split of the **official CIFAR-10 training set**:
+Training uses a deterministic split of the **local CIFAR-10 training set**:
 45,000 samples for training and 5,000 for validation. The official 10,000-image
 test set is deliberately untouched during model selection. The learning rate
 uses cosine annealing; training uses SGD with momentum, standard CIFAR-10
