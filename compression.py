@@ -2,7 +2,6 @@
 
 import csv
 import math
-import random
 from pathlib import Path
 
 import torch
@@ -44,28 +43,14 @@ def parameter_count(base_model, widths: list[int]) -> int:
 
 
 def choose_widths(base_model, ranks: dict[str, list[float]], method: str,
-                  budget: int, seed: int) -> list[int]:
+                  budget: int) -> list[int]:
     """Match a parameter budget by scaling ranks (or original widths)."""
     original_parameters = parameter_count(base_model, FULL_WIDTHS)
     target_parameters = round(original_parameters * (1 - budget / 100))
 
-    if method == "random":
-        rng = random.Random(seed + budget)
-        widths = FULL_WIDTHS.copy()
-        while parameter_count(base_model, widths) > target_parameters:
-            choices = [i for i, width in enumerate(widths) if width > 1]
-            if not choices:
-                break
-            old_widths = widths.copy()
-            widths[rng.choice(choices)] -= 1
-            if parameter_count(base_model, old_widths) - target_parameters < (
-                target_parameters - parameter_count(base_model, widths)
-            ):
-                widths = old_widths
-                break
-        return widths
-
-    reference = FULL_WIDTHS if method == "uniform" else ranks[method]
+    # Random pruning uses the same widths as Uniform, but keeps random filters.
+    # This avoids accidentally reducing a whole residual block to 1 channel.
+    reference = FULL_WIDTHS if method in ("uniform", "random") else ranks[method]
 
     def scaled_widths(scale: float) -> list[int]:
         return [min(original, max(1, math.ceil(scale * value)))
