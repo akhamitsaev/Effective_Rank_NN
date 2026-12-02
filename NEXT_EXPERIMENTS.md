@@ -44,7 +44,7 @@ hidden neurons (`fc1 -> GELU -> fc2`), *not* attention heads or the
 residual embedding width. The analogy with ResNet is internal channel width.
 
 ```cmd
-python run_vit.py --device cuda --epochs 50 --steps 3 --finetune-epochs 10 --scratch-steps 3 --batch-size 128 --workers 4
+python run_vit.py --device cuda --epochs 50 --steps 5 --finetune-epochs 15 --scratch-steps 5 --batch-size 128 --workers 4
 ```
 
 This performs:
@@ -52,20 +52,19 @@ This performs:
    selected epochs (0, 1, 5, 10, 20, 30, 40, 50). Rank computations use a
    **fixed subset of 1000 validation images** (the accuracy evaluation uses all
    5000). Baseline ranks for compression are remeasured at the **best** checkpoint.
-2. Three rank-guided iterations for **both** Spatial and Pooled. Each step
+2. Five rank-guided iterations for **both** Spatial and Pooled. Each step
    uses the same half-gap rule as ResNet-20, remeasuring ranks after fine-tuning.
 3. At each step, matched-parameter **Uniform / Random / L1** controls (they
    continue their own weights from their previous step).
-4. **Scratch training at step 3** for each method, plus a separate rank-based
+4. **Scratch training at step 5** for each method, plus a separate rank-based
    **one-shot** control (fine-tuning and scratch) for each rank representation.
    This provides the key scratch-vs-finetune comparison without repeating
    scratch on every intermediate ViT step.
 5. Validation accuracy, parameters, approximate FLOPs, batch-1 latency,
    compression trajectory and convergence data.
 
-The full ResNet-like default is `--steps 5 --finetune-epochs 15 --scratch-steps 5`.
-The three-step command above is the **time-saving** alternative; do not
-describe it in the report as five steps.
+The main ViT experiment uses `--steps 5 --finetune-epochs 15 --scratch-steps 5`.
+The run uses all five iterations; do not describe it as an eight-step convergence study.
 
 Outputs in `runs/vit_tiny/`: `baseline/result.json`,
 `baseline/rank_epochs.csv`, `results.csv`, `layers.csv`,
