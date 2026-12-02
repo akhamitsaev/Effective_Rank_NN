@@ -269,3 +269,147 @@ fraction. Their difference and the per-layer gaps make convergence visible.
 The **separate follow-up experiment** on effective-rank dynamics *during
 training epochs* (rather than between pruning iterations) is not part of this
 script.
+
+
+## Final research results (December 2026)
+
+This section completes the original pipeline with ViT-Tiny, training-time rank
+dynamics, layer-wise sensitivity, and the 3-step ResNet continuation. The
+research project retains its original title:
+
+**«Поиск архитектуры через эффективный ранг: сжимаем слои до их «реальной» размерности»**
+
+### What was tested
+
+* **ResNet-20 / CIFAR-10:** nine internal \`conv1\` widths; baseline 272,474
+  parameters, 91.82% validation accuracy. Five standard half-gap iterative
+  steps, with uniform/random/L1 controls at matched parameter budgets and
+  fine-tuning + training from scratch; three additional *ERank-only fine-tuning*
+  steps with fractions 75% / 90% / 100% of each current rank gap.
+* **ViT-Tiny / CIFAR-10:** twelve FFN hidden widths; embedding 192, 3 attention
+  heads, twelve blocks, 4x4 patches; baseline 5,362,762 parameters, 81.20%
+  validation accuracy. Five iterative steps with uniform/random/L1 controls,
+  fine-tuning on every step, and scratch training on **step 5 and one-shot only**.
+* **Layer sensitivity:** one layer at a time, retaining 75% or 50% of its
+  original hidden width. The same L1-based neuron/filter selection is used
+  for every candidate. ResNet-20: 9 layers × 2 fractions = 18 ablations;
+  ViT-Tiny: 12 × 2 = 24 ablations. These are exploratory tests, not proofs
+  of safe per-layer pruning.
+* **Rank dynamics:** eight fixed training checkpoints (epochs 0, 1, 5, 10, 20,
+  30, 40, 50). Both Spatial and Pooled variants are recorded on fixed validation
+  subsets (ResNet 5,000; ViT 1,000 images).
+
+All training uses the original deterministic CIFAR-10 **45,000 train /
+5,000 validation** split (seed 42). The official CIFAR-10 test set was not used
+for tuning. Experiments ran on an NVIDIA GeForce RTX 4080 with
+**PyTorch 2.8.0+cu129** (Windows 11). The default dependencies in
+\`requirements.txt\` are version *ranges*, not a fully locked environment;
+this and GPU nondeterminism limit bit-for-bit reproducibility.
+
+### Final reference outcomes (validation set)
+
+| Architecture / experiment | Parameter reduction | Accuracy after fine-tuning | Rank-convergence summary |
+| --- | ---: | ---: | --- |
+| ResNet-20 Spatial, step 8 | 43.97% | 90.76% | 6 of 9 layers stable |
+| ResNet-20 Pooled, step 8 | 75.50% | 89.40% | 8 of 9 layers stable; *practical*, not strict convergence |
+| ViT-Tiny Spatial, step 5 | 39.48% | 80.06% | Not converged |
+| ViT-Tiny Pooled, step 5 | 49.34% | 79.46% | Not converged |
+
+At the **matched Pooled step-5 budget**, ResNet-20 Random achieved 90.66%
+versus Pooled ERank 90.04%; on ViT-Tiny, Random achieved 80.12%
+versus Pooled ERank 79.46%. Thus rank-based selection does **not** consistently
+beat simple pruning baselines. ViT Pooled reduced calculated FLOPs by 47%
+but increased measured batch-1 latency from 4.965 to 5.436 ms on this GPU.
+Rank/width versus layer accuracy-drop Spearman correlations were between
+−0.142 and +0.151 in the single-seed layer-sensitivity experiments.
+
+These values are *observations*, not significance-tested population results.
+ERank is a **heuristic architecture target**, not a proven safe pruning bound.
+
+### Reproduce the final experiments
+
+Install CUDA-enabled PyTorch/torchvision first (see Environment section);
+then \`pip install -r requirements.txt\`. From the repository root, with the
+four local CIFAR-10 pickle files in \`data/\`:
+
+\`\`\`powershell
+# Training the ResNet checkpoint and validation split (one-time, 50 epochs)
+python train.py --epochs 50 --batch-size 128 --workers 4 --lr 0.1 --seed 42 --output-dir runs/resnet20_15ep
+
+# Initial activation ranks for full-width ResNet-20
+python measure_rank.py --checkpoint runs/resnet20_15ep/best.pt --output-dir runs/rank_50ep --device cuda --workers 4
+
+# Original iterative 5-step comparison, including scratch and baselines
+python run_iterative.py --checkpoint runs/resnet20_15ep/best.pt --ranks runs/rank_50ep/ranks.csv --max-steps 5 --finetune-epochs 15 --epochs 50 --batch-size 128 --workers 4 --device cuda --output-dir runs/iterative
+
+# Three additional aggressive steps, ONLY for ERank (steps 6-8)
+python finish_iterative.py --device cuda
+
+# ResNet-20 rank dynamics across training epochs and per-layer sensitivity
+python rank_dynamics.py --device cuda
+python layer_sensitivity.py --device cuda --finetune-epochs 5
+
+# ViT-Tiny 5-step experiment. Scratch: step 5 and one-shot, not steps 1-4
+python run_vit.py --device cuda --epochs 50 --steps 5 --finetune-epochs 15 --scratch-steps 5 --batch-size 128 --workers 4
+
+# ViT-Tiny layer sensitivity (24 single-layer perturbations, 5-epoch FT)
+python vit_layer_sensitivity.py --device cuda --finetune-epochs 5
+\`\`\`
+
+For smoke tests before the expensive training runs, use
+\`python run_vit.py --dry-run\` and
+\`python layer_sensitivity.py --dry-run\`.
+Existing completed iterative steps are skipped when the same configuration
+is rerun. Incomplete training *inside* a step restarts that stage.
+\`rank_dynamics.py\` is a new complete training run and refuses to overwrite
+existing output by default. Some commands take substantial GPU time.
+
+The recorded **five-epoch** ViT sensitivity experiment is in
+\`runs/vit_layer_sensitivity/\`. Do not mix it with the optional
+15-epoch sensitivity protocol in the same output directory.
+
+### Final result locations
+
+| Question | Results |
+| --- | --- |
+| Original ResNet-20 baseline | \`runs/resnet20_15ep/history.csv\`, \`config.json\`, \`best.pt\`, \`split.pt\` |
+| Full ResNet iterative protocol | \`runs/iterative/results.csv\`, \`layers.csv\`, \`plots/\` |
+| ResNet rank per training epoch | \`runs/rank_dynamics/rank_epochs.csv\`, \`rank_epochs_*.png\` |
+| ResNet per-layer sensitivity | \`runs/layer_sensitivity/results.csv\`, \`correlations.json\`, \`rank_predicts_layer_sensitivity.png\` |
+| ViT baseline, per-epoch rank and compression | \`runs/vit_tiny/baseline/rank_epochs.csv\`, \`runs/vit_tiny/results.csv\`, \`layers.csv\`, \`plots/\` |
+| ViT per-layer sensitivity | \`runs/vit_layer_sensitivity/results.csv\`, \`correlations.json\`, \`rank_predicts_layer_sensitivity.png\` |
+
+### Research connections and limitations
+
+1. **Roy & Vetterli (2007):** effective rank is entropy of *normalized singular
+   values* of the centered feature matrix.
+   https://zenodo.org/records/40328
+2. **Li et al. (2017):** structured L1-style filter pruning motivates dense
+   neuron/filter removal. https://arxiv.org/abs/1608.08710
+3. **Lin et al. (2020), HRank:** importance of individual feature maps by
+   matrix rank, a related but *different* pruning criterion.
+   https://arxiv.org/abs/2002.10179
+4. **Garrido et al. (2023), RankMe:** spectral rank of dataset embeddings,
+   not a direct channel-pruning rule.
+   https://proceedings.mlr.press/v202/garrido23a.html
+5. **Liu et al. (2019):** importance of training a pruned architecture
+   **from scratch** as a control.
+   https://arxiv.org/abs/1810.05270
+6. **Dosovitskiy et al. (2021):** Vision Transformer motivation for the
+   second model family. https://arxiv.org/abs/2010.11929
+7. **Smirnov et al. (2026):** image richness / training-data selection
+   using entropy of **channel covariance eigenvalues**. Unlike our
+   singular-value-based channel compression, their statistic is per-image
+   and their objective is selecting samples, not narrowing layers.
+   https://arxiv.org/abs/2607.19315
+
+**Limitations:** one seed, no independent official CIFAR-10 test measurement,
+no cross-run inference-latency confidence intervals, limited layer counts for
+Spearman correlations, different ERank sampling schemes between CNN and ViT,
+and absent Network Slimming, Taylor, HRank and SVD **as experimental controls**.
+The listed related works were *not all reimplemented* in this project. A
+low-ERank layer is not guaranteed to tolerate narrowing to exactly ⌈ERank⌉.
+
+**Scientific conclusion:** ERank is a useful diagnostic and architecture-search
+heuristic, but this experiment does not show it universally outperforming
+classical pruning or guaranteeing actual GPU speedups.
