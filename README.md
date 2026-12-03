@@ -281,7 +281,7 @@ research project retains its original title:
 
 ### What was tested
 
-* **ResNet-20 / CIFAR-10:** nine internal \`conv1\` widths; baseline 272,474
+* **ResNet-20 / CIFAR-10:** nine internal `conv1` widths; baseline 272,474
   parameters, 91.82% validation accuracy. Five standard half-gap iterative
   steps, with uniform/random/L1 controls at matched parameter budgets and
   fine-tuning + training from scratch; three additional *ERank-only fine-tuning*
@@ -303,7 +303,7 @@ All training uses the original deterministic CIFAR-10 **45,000 train /
 5,000 validation** split (seed 42). The official CIFAR-10 test set was not used
 for tuning. Experiments ran on an NVIDIA GeForce RTX 4080 with
 **PyTorch 2.8.0+cu129** (Windows 11). The default dependencies in
-\`requirements.txt\` are version *ranges*, not a fully locked environment;
+`requirements.txt` are version *ranges*, not a fully locked environment;
 this and GPU nondeterminism limit bit-for-bit reproducibility.
 
 ### Final reference outcomes (validation set)
@@ -329,10 +329,10 @@ ERank is a **heuristic architecture target**, not a proven safe pruning bound.
 ### Reproduce the final experiments
 
 Install CUDA-enabled PyTorch/torchvision first (see Environment section);
-then \`pip install -r requirements.txt\`. From the repository root, with the
-four local CIFAR-10 pickle files in \`data/\`:
+then `pip install -r requirements.txt`. From the repository root, with the
+four local CIFAR-10 pickle files in `data/`:
 
-\`\`\`powershell
+```powershell
 # Training the ResNet checkpoint and validation split (one-time, 50 epochs)
 python train.py --epochs 50 --batch-size 128 --workers 4 --lr 0.1 --seed 42 --output-dir runs/resnet20_15ep
 
@@ -354,30 +354,30 @@ python run_vit.py --device cuda --epochs 50 --steps 5 --finetune-epochs 15 --scr
 
 # ViT-Tiny layer sensitivity (24 single-layer perturbations, 5-epoch FT)
 python vit_layer_sensitivity.py --device cuda --finetune-epochs 5
-\`\`\`
+```
 
 For smoke tests before the expensive training runs, use
-\`python run_vit.py --dry-run\` and
-\`python layer_sensitivity.py --dry-run\`.
+`python run_vit.py --dry-run` and
+`python layer_sensitivity.py --dry-run`.
 Existing completed iterative steps are skipped when the same configuration
 is rerun. Incomplete training *inside* a step restarts that stage.
-\`rank_dynamics.py\` is a new complete training run and refuses to overwrite
+`rank_dynamics.py` is a new complete training run and refuses to overwrite
 existing output by default. Some commands take substantial GPU time.
 
 The recorded **five-epoch** ViT sensitivity experiment is in
-\`runs/vit_layer_sensitivity/\`. Do not mix it with the optional
+`runs/vit_layer_sensitivity/`. Do not mix it with the optional
 15-epoch sensitivity protocol in the same output directory.
 
 ### Final result locations
 
 | Question | Results |
 | --- | --- |
-| Original ResNet-20 baseline | \`runs/resnet20_15ep/history.csv\`, \`config.json\`, \`best.pt\`, \`split.pt\` |
-| Full ResNet iterative protocol | \`runs/iterative/results.csv\`, \`layers.csv\`, \`plots/\` |
-| ResNet rank per training epoch | \`runs/rank_dynamics/rank_epochs.csv\`, \`rank_epochs_*.png\` |
-| ResNet per-layer sensitivity | \`runs/layer_sensitivity/results.csv\`, \`correlations.json\`, \`rank_predicts_layer_sensitivity.png\` |
-| ViT baseline, per-epoch rank and compression | \`runs/vit_tiny/baseline/rank_epochs.csv\`, \`runs/vit_tiny/results.csv\`, \`layers.csv\`, \`plots/\` |
-| ViT per-layer sensitivity | \`runs/vit_layer_sensitivity/results.csv\`, \`correlations.json\`, \`rank_predicts_layer_sensitivity.png\` |
+| Original ResNet-20 baseline | `runs/resnet20_15ep/history.csv`, `config.json`, `best.pt`, `split.pt` |
+| Full ResNet iterative protocol | `runs/iterative/results.csv`, `layers.csv`, `plots/` |
+| ResNet rank per training epoch | `runs/rank_dynamics/rank_epochs.csv`, `rank_epochs_*.png` |
+| ResNet per-layer sensitivity | `runs/layer_sensitivity/results.csv`, `correlations.json`, `rank_predicts_layer_sensitivity.png` |
+| ViT baseline, per-epoch rank and compression | `runs/vit_tiny/baseline/rank_epochs.csv`, `runs/vit_tiny/results.csv`, `layers.csv`, `plots/` |
+| ViT per-layer sensitivity | `runs/vit_layer_sensitivity/results.csv`, `correlations.json`, `rank_predicts_layer_sensitivity.png` |
 
 ### Research connections and limitations
 
