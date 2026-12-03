@@ -21,9 +21,9 @@ from torch import nn
 from torch.utils.data import DataLoader, Subset
 from torchvision import transforms
 
-from local_data import load_train_pickles
-from model import resnet20
-from train import CIFAR10Pickles, CIFAR_MEAN, CIFAR_STD
+from src.data.cifar10 import load_train_pickles
+from src.models.resnet20 import resnet20
+from experiments.stage_01_baseline.train import CIFAR10Pickles, CIFAR_MEAN, CIFAR_STD
 
 
 class ActivationStatistics:

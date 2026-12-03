@@ -18,8 +18,8 @@ from torch import nn
 from torch.utils.data import DataLoader, Dataset, Subset
 from torchvision import transforms
 
-from local_data import load_train_pickles
-from model import resnet20
+from src.data.cifar10 import load_train_pickles
+from src.models.resnet20 import resnet20
 
 
 CIFAR_MEAN = (0.4914, 0.4822, 0.4465)

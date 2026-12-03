@@ -16,11 +16,11 @@ import matplotlib.pyplot as plt
 import numpy as np
 import torch
 
-from compression import BLOCKS, FULL_WIDTHS, build_compressed_model, parameter_count
-from local_data import load_train_pickles
-from model import resnet20
-from run_compression import train_model
-from train import seed_everything
+from src.methods.compression import BLOCKS, FULL_WIDTHS, build_compressed_model, parameter_count
+from src.data.cifar10 import load_train_pickles
+from src.models.resnet20 import resnet20
+from experiments.stage_03_compression.run_compression import train_model
+from experiments.stage_01_baseline.train import seed_everything
 
 
 def rankdata(values):

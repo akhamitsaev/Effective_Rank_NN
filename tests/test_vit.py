@@ -3,9 +3,9 @@ import unittest
 
 import torch
 
-from vit_tiny import (ViTTiny, compressed_copy, matched_l1_widths,
+from src.models.vit_tiny import (ViTTiny, compressed_copy, matched_l1_widths,
                       matched_uniform_widths, model_parameters, parameters_at_widths)
-from run_vit import TokenSpectrum
+from experiments.stage_03_compression.run_vit import TokenSpectrum
 
 
 class TestViTCompression(unittest.TestCase):

@@ -17,13 +17,13 @@ import matplotlib.pyplot as plt
 import torch
 from torch.utils.data import DataLoader, Subset
 
-from compression import build_compressed_model, model_widths, parameter_count
-from iteration_math import rank_widths
-from local_data import load_train_pickles
-from run_compression import make_loaders
-from run_iterative import (create_tables, previous_state, rank_values,
+from src.methods.compression import build_compressed_model, model_widths, parameter_count
+from src.methods.iteration_math import rank_widths
+from src.data.cifar10 import load_train_pickles
+from experiments.stage_03_compression.run_compression import make_loaders
+from experiments.stage_03_compression.run_iterative import (create_tables, previous_state, rank_values,
                            read_json, run_step, write_json)
-from train import seed_everything
+from experiments.stage_01_baseline.train import seed_everything
 
 
 STEP_FRACTIONS = {6: 0.75, 7: 0.90, 8: 1.00}

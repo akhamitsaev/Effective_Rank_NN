@@ -15,12 +15,12 @@ import matplotlib.pyplot as plt
 import torch
 from torch.utils.data import DataLoader, Subset
 
-from layer_sensitivity import spearman
-from local_data import load_train_pickles
-from run_compression import make_loaders
-from train import seed_everything
-from vit_tiny import compressed_copy, model_parameters, model_widths
-from run_vit import load_model, read_json, train_stage
+from experiments.stage_04_sensitivity.layer_sensitivity import spearman
+from src.data.cifar10 import load_train_pickles
+from experiments.stage_03_compression.run_compression import make_loaders
+from experiments.stage_01_baseline.train import seed_everything
+from src.models.vit_tiny import compressed_copy, model_parameters, model_widths
+from experiments.stage_03_compression.run_vit import load_model, read_json, train_stage
 
 
 def main():

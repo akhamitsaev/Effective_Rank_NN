@@ -16,11 +16,11 @@ import torch
 from torch import nn
 from torch.utils.data import DataLoader, Subset
 
-from iteration_math import convergence, next_widths, rank_widths
-from local_data import load_train_pickles
-from run_compression import inference_time_ms, make_loaders
-from train import one_epoch, seed_everything
-from vit_tiny import (DEFAULT_FFN, DEPTH, ViTTiny, approximate_flops,
+from src.methods.iteration_math import convergence, next_widths, rank_widths
+from src.data.cifar10 import load_train_pickles
+from experiments.stage_03_compression.run_compression import inference_time_ms, make_loaders
+from experiments.stage_01_baseline.train import one_epoch, seed_everything
+from src.models.vit_tiny import (DEFAULT_FFN, DEPTH, ViTTiny, approximate_flops,
                       compressed_copy, matched_l1_widths, matched_uniform_widths,
                       model_parameters, model_widths, parameters_at_widths)
 

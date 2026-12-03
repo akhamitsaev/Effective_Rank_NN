@@ -14,11 +14,11 @@ import torch
 from torch import nn
 from torch.utils.data import DataLoader, Subset
 
-from local_data import load_train_pickles
-from measure_rank import measure_model_ranks
-from model import resnet20
-from run_compression import make_loaders
-from train import one_epoch, seed_everything
+from src.data.cifar10 import load_train_pickles
+from experiments.stage_02_rank_analysis.measure_rank import measure_model_ranks
+from src.models.resnet20 import resnet20
+from experiments.stage_03_compression.run_compression import make_loaders
+from experiments.stage_01_baseline.train import one_epoch, seed_everything
 
 
 def plot_results(records, output):

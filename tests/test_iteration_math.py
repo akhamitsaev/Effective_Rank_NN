@@ -2,7 +2,7 @@
 
 import unittest
 
-from iteration_math import compression_percent, convergence, next_widths, rank_widths
+from src.methods.iteration_math import compression_percent, convergence, next_widths, rank_widths
 
 
 class IterationMathTests(unittest.TestCase):

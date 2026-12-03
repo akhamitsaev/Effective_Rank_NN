@@ -13,18 +13,18 @@ from pathlib import Path
 import torch
 from torch.utils.data import DataLoader, Subset
 
-from compression import (BLOCKS, FULL_WIDTHS, build_compressed_model,
+from src.methods.compression import (BLOCKS, FULL_WIDTHS, build_compressed_model,
                          matched_l1_widths, matched_uniform_widths,
                          model_widths, parameter_count)
-from iteration_math import (compression_percent, convergence, next_widths,
+from src.methods.iteration_math import (compression_percent, convergence, next_widths,
                             rank_widths)
-from local_data import load_train_pickles
-from measure_rank import measure_model_ranks
-from model import resnet20
-from plot_results import plot_results
-from run_compression import (count_flops, inference_time_ms, make_loaders,
+from src.data.cifar10 import load_train_pickles
+from experiments.stage_02_rank_analysis.measure_rank import measure_model_ranks
+from src.models.resnet20 import resnet20
+from experiments.stage_03_compression.plot_results import plot_results
+from experiments.stage_03_compression.run_compression import (count_flops, inference_time_ms, make_loaders,
                              train_model)
-from train import seed_everything
+from experiments.stage_01_baseline.train import seed_everything
 
 
 def parse_args():

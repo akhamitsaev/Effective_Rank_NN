@@ -20,11 +20,11 @@ from types import SimpleNamespace
 import torch
 from torch.utils.data import DataLoader, Subset
 
-from local_data import load_train_pickles
-from run_compression import make_loaders
-from run_vit import create_reports, read_json, save_json, train_stage
-from train import seed_everything
-from vit_tiny import ViTTiny
+from src.data.cifar10 import load_train_pickles
+from experiments.stage_03_compression.run_compression import make_loaders
+from experiments.stage_03_compression.run_vit import create_reports, read_json, save_json, train_stage
+from experiments.stage_01_baseline.train import seed_everything
+from src.models.vit_tiny import ViTTiny
 
 
 def discover_jobs(output, config, require_complete):

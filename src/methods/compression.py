@@ -6,7 +6,7 @@ from pathlib import Path
 
 import torch
 
-from model import resnet20
+from src.models.resnet20 import resnet20
 
 
 BLOCKS = [f"layer{stage}.{block}" for stage in (1, 2, 3) for block in range(3)]
