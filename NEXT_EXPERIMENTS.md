@@ -78,6 +78,34 @@ compression criteria *within* each architecture uses matched optimization
 settings. FLOP counts omit normalization, activation and softmax operations
 in both approximate counting schemes; actual latency is measured separately.
 
+
+### Backfill scratch training for every ViT iteration
+
+The primary command above uses `--scratch-steps 5` to reduce runtime.
+That means steps 1-4 have **fine-tune only** during the main run.
+If the report must compare scratch vs fine-tune **after every iteration**,
+complete the original command unchanged first, then execute:
+
+```cmd
+git pull
+python vit_backfill_scratch.py --device cuda --dry-run
+python vit_backfill_scratch.py --device cuda
+```
+
+The backfill reads all saved ViT `result.json` architectures and trains
+missing scratch stages for steps 1-4; it does not rerun previous pruning or
+fine-tuning. When two jobs have identical FFN widths, split, settings and seed
+(e.g. Uniform and Random at the same budget), their scratch result is the
+same experiment and is reused with provenance in
+`runs/vit_tiny/scratch_backfill.csv`.
+It updates `runs/vit_tiny/results.csv`, `layers.csv` and graphs.
+For scientific reporting, shared scratch runs are **not independent repeats**.
+
+**Do not change the existing command to** `--scratch-steps 1 2 3 4 5`
+in the current output directory after launching the original run:
+the saved configuration would differ, and completed step results would not
+be backfilled. Run the separate script only **after run_vit.py exits**.
+
 ## D. ViT layer-wise predictive check
 
 Once the ViT baseline in C exists:
